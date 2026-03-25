@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wolf Labs | A1 Node 11: Preferences Core</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        spotify: '#1DB954',
+                        spotifyHover: '#1ed760',
+                        base: '#121212',
+                        surface: '#181818',
+                        surfaceHover: '#282828',
+                        subtext: '#B3B3B3',
+                        error: '#E50914'
+                    },
+                    fontFamily: {
+                        header: ['Montserrat', 'sans-serif'],
+                        body: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #121212; color: #FFFFFF; overflow-x: hidden; user-select: none; }
+        .glass-panel { background: rgba(24, 24, 24, 0.9); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; position: relative; overflow: hidden; }
+        .glass-panel-visible { background: rgba(24, 24, 24, 0.9); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px; position: relative; overflow: visible; }
+        .btn-primary { background-color: #1DB954; color: #000; border-radius: 9999px; font-weight: 800; transition: all 0.2s; text-transform: uppercase; letter-spacing: 0.05em; }
+        .btn-primary:hover:not(:disabled) { background-color: #1ed760; transform: scale(1.04); }
+        .btn-secondary { background-color: transparent; color: #FFF; border: 1px solid #727272; border-radius: 9999px; font-weight: 700; text-transform: uppercase; transition: all 0.2s; }
+        .btn-secondary:hover:not(:disabled) { border-color: #FFF; transform: scale(1.04); }
+        .btn-surface { background-color: #282828; color: #FFFFFF; border-radius: 9999px; font-weight: 600; transition: all 0.2s ease; border: 1px solid rgba(255,255,255,0.05); }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+        .animate-error { animation: shake 0.4s ease-in-out; border-color: #E50914 !important; }
+        .jit-word { color: #FFFFFF; font-weight: 700; cursor: pointer; border-bottom: 2px dotted #1DB954; transition: color 0.2s; }
+        .jit-word:hover { color: #1DB954; }
+        .drawer { transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .bar-container { width: 100%; height: 8px; background: #333; border-radius: 999px; overflow: hidden; }
+        .bar-fill { height: 100%; transition: width 0.3s ease; border-radius: 999px; }
+        .xp-fill { background-color: #1DB954; }
+        .bg-orb { position: fixed; border-radius: 50%; filter: blur(120px); z-index: 0; pointer-events: none; animation: float 20s infinite ease-in-out alternate; }
+        @keyframes float { 0% { transform: translate(0, 0); } 100% { transform: translate(30px, -50px); } }
+        .watermark-icon { position: absolute; right: -5%; bottom: -15%; font-size: 180px; color: rgba(255, 255, 255, 0.02); pointer-events: none; z-index: 0; transform: rotate(-15deg); }
+        .word-chip { display: inline-block; padding: 10px 20px; margin: 6px; background: #282828; border-radius: 9999px; cursor: pointer; font-weight: 600; transition: all 0.2s; border: 1px solid transparent; }
+        .word-chip.selected { background: rgba(29, 185, 84, 0.1); border: 1px solid #1DB954; color: #1DB954; }
+        .bh-word { cursor: pointer; transition: all 0.2s; border-bottom: 2px dashed #334155; padding: 0 4px; }
+        .drop-zone { min-height: 80px; border: 2px dashed rgba(255,255,255,0.1); border-radius: 16px; padding: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; background: rgba(0,0,0,0.2); }
+        @keyframes slideUpFade { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-slide-up { animation: slideUpFade 0.5s ease-out forwards; opacity: 0; }
+        input[type="range"] { -webkit-appearance: none; width: 100%; height: 8px; background: #333; border-radius: 5px; outline: none; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #1DB954; cursor: pointer; border: 4px solid #121212; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+        .opt-circle { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #1DB954; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .opt-circle.filled { background-color: #1DB954; }
+        
+        /* Sandbox Transitions */
+        #sandbox-verb { transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    </style>
+</head>
+<body class="font-body antialiased min-h-screen flex flex-col">
+
+    <div class="bg-orb w-[500px] h-[500px] bg-spotify/10 top-[-10%] left-[-10%]"></div>
+    <div class="bg-orb w-[600px] h-[600px] bg-blue-500/5 bottom-[-20%] right-[-10%]" style="animation-delay: -5s;"></div>
+
+    <!-- HUD Header -->
+    <header class="fixed top-0 w-full z-40 bg-black/60 backdrop-blur-md border-b border-white/5 px-6 py-4 flex justify-between items-center transition-all">
+        <div class="flex items-center gap-4">
+            <div class="text-white font-header font-extrabold text-2xl tracking-tight flex items-center">
+                <i class="fa-solid fa-graduation-cap text-spotify mr-3 text-2xl"></i>WOLF LABS
+            </div>
+            <div class="hidden md:flex items-center gap-4 ml-6 border-l border-white/10 pl-6">
+                <button onclick="toggleWhiteboard()" class="text-xs text-subtext hover:text-white uppercase tracking-widest transition font-bold flex items-center">
+                    <i class="fa-solid fa-keyboard mr-2"></i> Notes
+                </button>
+                <button onclick="toggleFullScreen()" class="text-xs text-subtext hover:text-white uppercase tracking-widest transition font-bold flex items-center" id="btn-fullscreen">
+                    <i class="fa-solid fa-expand mr-2"></i> Fullscreen
+                </button>
+            </div>
+        </div>
+        <div class="flex items-center gap-6 md:gap-8 w-1/3 justify-end">
+            <div class="flex md:hidden items-center gap-4 mr-2">
+                <button onclick="toggleWhiteboard()" class="text-subtext hover:text-white"><i class="fa-solid fa-keyboard text-lg"></i></button>
+                <button onclick="toggleFullScreen()" class="text-subtext hover:text-white"><i class="fa-solid fa-expand text-lg" id="btn-fullscreen-mobile"></i></button>
+            </div>
+            <!-- Progress / Fluency Bar Only -->
+            <div class="flex flex-col gap-1 items-end w-full max-w-[200px]">
+                <div class="flex justify-between w-full text-[10px] font-header text-subtext font-bold uppercase tracking-wider">
+                    <span><i class="fa-solid fa-bolt mr-1 text-spotify"></i> Fluency Progress</span>
+                    <span id="xp-text" class="text-spotify ml-2">0 XP</span>
+                </div>
+                <div class="bar-container w-full"><div id="xp-bar" class="bar-fill xp-fill" style="width: 0%;"></div></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow pt-28 pb-24 px-4 flex flex-col items-center justify-center relative z-10 w-full max-w-5xl mx-auto min-h-[calc(100vh-160px)]" id="slide-container"></main>
+
+    <!-- Footer / Navigation -->
+    <footer class="fixed bottom-0 w-full z-40 bg-black/80 backdrop-blur-lg border-t border-white/5 p-5 flex justify-between items-center px-6">
+        <div class="text-sm font-header text-subtext tracking-widest font-bold">
+            NODE 11 <span class="text-white mx-3 opacity-30">|</span> <span id="slide-counter" class="text-white">01/35</span>
+        </div>
+        <div class="flex gap-4">
+            <button id="btn-prev" onclick="prevSlide()" class="btn-secondary px-6 py-3 text-sm flex items-center">
+                <i class="fa-solid fa-chevron-left mr-2"></i> Back
+            </button>
+            <button id="btn-next" onclick="nextSlide()" class="btn-primary px-8 py-3 text-sm flex items-center shadow-[0_4px_15px_rgba(29,185,84,0.3)]">
+                Next <i class="fa-solid fa-chevron-right ml-2"></i>
+            </button>
+        </div>
+    </footer>
+
+    <!-- Notes Drawer -->
+    <div id="whiteboard-drawer" class="drawer fixed top-0 left-0 w-full md:w-[450px] h-full bg-[#181818] z-50 transform -translate-x-full border-r border-white/5 p-6 flex flex-col shadow-2xl">
+        <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-4">
+            <h2 class="font-header font-bold text-xl text-white"><i class="fa-solid fa-keyboard mr-2 text-spotify"></i> CLASS NOTES</h2>
+            <button onclick="toggleWhiteboard()" class="text-subtext hover:text-white transition"><i class="fa-solid fa-xmark text-2xl"></i></button>
+        </div>
+        <div class="flex items-center gap-4 mb-4 bg-black/30 p-3 rounded-xl border border-white/5">
+            <button class="w-6 h-6 rounded-full bg-white tool-active color-btn" onclick="setWBColor('#FFFFFF', this)"></button>
+            <button class="w-6 h-6 rounded-full bg-spotify color-btn" onclick="setWBColor('#1DB954', this)"></button>
+            <button class="w-6 h-6 rounded-full bg-[#E50914]" onclick="setWBColor('#E50914', this)"></button>
+            <button class="w-6 h-6 rounded-full bg-[#3b82f6]" onclick="setWBColor('#3b82f6', this)"></button>
+            <div class="w-px h-6 bg-white/10 mx-1"></div>
+            <button class="text-subtext hover:text-[#E50914] px-4 py-1.5 transition ml-auto flex items-center text-xs font-bold uppercase tracking-widest bg-white/5 rounded" onclick="clearWB()"><i class="fa-solid fa-trash mr-2"></i> Clear</button>
+        </div>
+        <div class="flex-grow bg-[#121212] rounded-xl border border-white/10 relative overflow-hidden focus-within:border-spotify/50 transition-colors">
+            <textarea id="wb-textarea" placeholder="Type your class notes here..."></textarea>
+        </div>
+    </div>
+
+    <!-- Intel Panel Drawer -->
+    <div id="intel-drawer" class="drawer fixed top-0 right-0 w-full md:w-96 h-full bg-[#181818] z-50 transform translate-x-full border-l border-white/5 p-8 flex flex-col shadow-2xl">
+        <div class="flex justify-between items-center mb-8 border-b border-white/10 pb-4">
+            <button onclick="closeIntel()" class="text-subtext hover:text-white transition"><i class="fa-solid fa-arrow-right text-2xl"></i></button>
+            <h2 class="font-header font-bold text-xl text-white">LEXICON DB <i class="fa-solid fa-database ml-2 text-spotify"></i></h2>
+        </div>
+        <div class="flex-grow flex flex-col gap-6" id="intel-content"></div>
+    </div>
+
+    <!-- Custom Modal (For feedback) -->
+    <div id="custom-modal" class="fixed inset-0 z-[60] flex items-center justify-center hidden bg-black/80 backdrop-blur-sm">
+        <div class="glass-panel p-10 max-w-sm w-full mx-4 text-center transform scale-95 transition-transform duration-300" id="modal-box">
+            <i class="fa-solid fa-circle-notch fa-spin text-white/5 watermark-icon" style="font-size: 150px; right: -20px; bottom: -20px;"></i>
+            <div id="modal-icon" class="text-5xl mb-6 relative z-10"></div>
+            <h3 id="modal-title" class="font-header text-2xl font-black mb-3 tracking-tight relative z-10"></h3>
+            <p id="modal-text" class="text-subtext mb-8 text-base leading-relaxed relative z-10"></p>
+            <button onclick="closeModal()" id="modal-btn" class="btn-primary w-full py-4 text-sm tracking-widest relative z-10 text-black">CONTINUE</button>
+        </div>
+    </div>
+
+    <script>
+        /* --- STATE MANAGEMENT --- */
+        let state = { xp: 0, current: 0, builderTarget: "", matchCount: 0, matchLeft: null, matchRight: null };
+        const TOTAL_XP = 2500;
+        
+        // Globals (Declared ONCE here)
+        let unlockedCount = 0;
+        let currentUnlockTarget = '';
+        let currentUnlockCorrect = 0;
+        let chatConfig = null;
+        let chatStep = 0;
+        let sbPerson = 'I';
+        let sbMode = 'positive';
+
+        /* --- STRING ESCAPER --- */
+        const escapeHTML = (str) => {
+            if (!str || typeof str !== 'string') return str;
+            return str.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        };
+
+        /* --- FULLSCREEN LOGIC --- */
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) { document.documentElement.requestFullscreen().catch(err => console.log(err)); } 
+            else { if (document.exitFullscreen) document.exitFullscreen(); }
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            const iconDesktop = document.querySelector('#btn-fullscreen i');
+            const iconMobile = document.getElementById('btn-fullscreen-mobile');
+            if (document.fullscreenElement) {
+                if(iconDesktop) { iconDesktop.classList.remove('fa-expand'); iconDesktop.classList.add('fa-compress'); }
+                if(iconMobile) { iconMobile.classList.remove('fa-expand'); iconMobile.classList.add('fa-compress'); }
+            } else {
+                if(iconDesktop) { iconDesktop.classList.remove('fa-compress'); iconDesktop.classList.add('fa-expand'); }
+                if(iconMobile) { iconMobile.classList.remove('fa-compress'); iconMobile.classList.add('fa-expand'); }
+            }
+        });
+
+        /* --- UI FUNCTIONS --- */
+        function updateHUD() {
+            let xpPercent = Math.min(100, (state.xp / TOTAL_XP) * 100);
+            document.getElementById('xp-bar').style.width = `${xpPercent}%`;
+            document.getElementById('xp-text').innerText = `${state.xp} XP`;
+            document.getElementById('slide-counter').innerText = `${String(state.current + 1).padStart(2, '0')}/${slides.length}`;
+            document.getElementById('btn-prev').disabled = state.current === 0;
+        }
+
+        function showFeedback(title, text, iconClass, isError = false) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-text').innerText = text;
+            document.getElementById('modal-icon').innerHTML = `<i class="fa-solid ${iconClass} ${isError ? 'text-error' : 'text-spotify'}"></i>`;
+            const modal = document.getElementById('custom-modal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('modal-box').classList.remove('scale-95');
+                document.getElementById('modal-box').classList.add('scale-100');
+            }, 10);
+        }
+
+        function takeDamage(reason = "Incorrect. Try again.") {
+            const container = document.getElementById('slide-container');
+            container.classList.add('animate-error');
+            setTimeout(() => container.classList.remove('animate-error'), 400);
+            showFeedback('ATTENTION', reason, 'fa-circle-exclamation', true);
+        }
+
+        function gainXP(amount, message = "Great job!") {
+            state.xp += amount;
+            showFeedback('FLUENCY GAINED', `+${amount} XP. ${message}`, 'fa-circle-check');
+            updateHUD();
+        }
+
+        function closeModal() {
+            document.getElementById('modal-box').classList.remove('scale-100');
+            document.getElementById('modal-box').classList.add('scale-95');
+            setTimeout(() => document.getElementById('custom-modal').classList.add('hidden'), 200);
+        }
+
+        /* --- DRAWER LOGIC --- */
+        function toggleWhiteboard() {
+            const drawer = document.getElementById('whiteboard-drawer');
+            if (drawer.classList.contains('-translate-x-full')) drawer.classList.remove('-translate-x-full');
+            else drawer.classList.add('-translate-x-full');
+        }
+        function setWBColor(color, btn) {
+            document.getElementById('wb-textarea').style.color = color;
+            document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('tool-active'));
+            btn.classList.add('tool-active');
+        }
+        function clearWB() { document.getElementById('wb-textarea').value = ''; }
+
+        function openIntel(word, phonetic, type, def, example, prompt) {
+            document.getElementById('intel-content').innerHTML = `
+                <div class="animate-slide-up">
+                    <h3 class="text-4xl font-header font-black text-white capitalize mb-2">${word}</h3>
+                    <p class="text-subtext font-body text-sm font-medium"><span class="text-spotify">${phonetic}</span> • ${type}</p>
+                    <div class="mt-8 space-y-6 text-left">
+                        <div><p class="text-white text-xs uppercase font-bold opacity-50 mb-2">Definition</p><p class="text-white text-lg font-medium">${def}</p></div>
+                        <div class="bg-surface p-5 rounded-xl border border-white/5 italic">"${example}"</div>
+                        <div class="mt-4 p-5 rounded-xl bg-spotify/10 border border-spotify/30"><p class="text-spotify text-xs font-bold mb-2 uppercase">Follow up</p><p class="text-white text-sm">${prompt}</p></div>
+                    </div>
+                </div>`;
+            document.getElementById('intel-drawer').classList.remove('translate-x-full');
+        }
+        function closeIntel() { document.getElementById('intel-drawer').classList.add('translate-x-full'); }
+
+        const vocabHTML = (word, phonetic, type, def, ex, prompt) => 
+            `<span class="jit-word" onclick="openIntel('${escapeHTML(word)}', '${escapeHTML(phonetic)}', '${escapeHTML(type)}', '${escapeHTML(def)}', '${escapeHTML(ex)}', '${escapeHTML(prompt)}')">${word}</span>`;
+
+        /* --- ENGINE CORE --- */
+        function renderSlide() {
+            closeIntel();
+            const container = document.getElementById('slide-container');
+            const slide = slides[state.current];
+            container.style.opacity = 0;
+            setTimeout(() => {
+                container.innerHTML = slide.render();
+                if(slide.onRender) slide.onRender();
+                container.style.opacity = 1;
+                updateHUD();
+            }, 300);
+        }
+
+        function nextSlide() { if (state.current < slides.length - 1) { state.current++; renderSlide(); } }
+        function prevSlide() { if (state.current > 0) { state.current--; renderSlide(); } }
+
+        /* --- SANDBOX LOGIC --- */
+        function updateSandbox(person, btn) {
+            sbPerson = person;
+            document.querySelectorAll('.sandbox-btn-p').forEach(b => {
+                b.className = 'sandbox-btn-p px-6 py-3 rounded-xl border border-white/10 text-lg font-bold hover:border-spotify text-white transition-all';
+            });
+            btn.className = 'sandbox-btn-p px-6 py-3 rounded-xl border border-spotify text-spotify bg-spotify/10 text-lg font-bold hover:border-spotify transition-all';
+            renderSandboxResult();
+        }
+        function updateSandboxMode(mode, btn) {
+            sbMode = mode;
+            document.querySelectorAll('.sandbox-btn-m').forEach(b => {
+                b.className = 'sandbox-btn-m px-6 py-3 rounded-xl border border-white/10 text-white hover:border-white text-lg font-bold transition-all';
+            });
+            if (mode === 'positive') {
+                btn.className = 'sandbox-btn-m px-6 py-3 rounded-xl border border-spotify text-spotify bg-spotify/10 text-lg font-bold transition-all';
+            } else {
+                btn.className = 'sandbox-btn-m px-6 py-3 rounded-xl border border-error text-error bg-error/10 text-lg font-bold transition-all';
+            }
+            renderSandboxResult();
+        }
+        function renderSandboxResult() {
+            const verbEl = document.getElementById('sandbox-verb');
+            document.getElementById('sandbox-pronoun').innerText = sbPerson;
+            let isThirdPerson = (sbPerson === 'He' || sbPerson === 'She');
+            
+            // Pop animation
+            verbEl.style.transform = 'scale(1.1)';
+            setTimeout(() => verbEl.style.transform = 'scale(1)', 150);
+
+            if (sbMode === 'positive') {
+                verbEl.innerText = isThirdPerson ? 'likes' : 'like';
+                verbEl.className = 'text-spotify bg-spotify/10 px-4 py-2 rounded-xl border border-spotify/30 transition-all font-black mx-2';
+            } else {
+                verbEl.innerText = isThirdPerson ? "doesn't like" : "don't like";
+                verbEl.className = 'text-error bg-error/10 px-4 py-2 rounded-xl border border-error/30 transition-all font-black mx-2';
+            }
+        }
+
+        /* --- MECHANICS TEMPLATES --- */
+        const Mechanics = {
+            VideoQuestion: (id, question, options, correct, scriptText) => `
+                <div class="text-center w-full max-w-3xl animate-slide-up relative z-10">
+                    <div class="text-3xl font-header font-bold text-white mb-8 leading-tight">${question}</div>
+                    
+                    <button onclick="document.getElementById('script-box-${id}').classList.toggle('hidden')" class="mb-8 px-5 py-2 bg-[#181818] border border-white/10 rounded-full text-xs font-bold text-subtext hover:text-white hover:border-spotify transition-all flex items-center justify-center gap-2 mx-auto shadow-sm">
+                        <i class="fa-solid fa-file-lines text-spotify"></i> Check Script
+                    </button>
+                    
+                    <div id="script-box-${id}" class="hidden mb-8 p-6 bg-[#121212] rounded-xl border-l-4 border-spotify text-left text-lg text-white font-medium shadow-inner animate-slide-up">
+                        <i class="fa-solid fa-quote-left text-spotify/50 mr-2"></i>${scriptText}
+                    </div>
+
+                    <div class="flex flex-col gap-4" id="opts-${id}">
+                        ${options.map((opt, i) => `
+                            <button class="bg-[#181818] border border-white/10 p-6 rounded-2xl font-bold text-white text-xl hover:border-spotify hover:bg-[rgba(29,185,84,0.05)] transition-all flex items-center group" onclick="verifyOptions('${id}', '${escapeHTML(opt)}', '${escapeHTML(correct)}', this)">
+                                <div class="opt-circle mr-6 group-hover:bg-spotify/20"></div>
+                                <span>${opt}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `,
+
+            BugHunter: (id, sentence, bugIdx, fix) => `
+                <div class="w-full max-w-3xl text-center animate-slide-up">
+                    <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-10">Find the mistake</h2>
+                    <div class="glass-panel p-10 md:p-14 text-4xl font-bold flex justify-center flex-wrap gap-4 leading-relaxed">
+                        ${sentence.split(' ').map((word, i) => `
+                            <span class="bh-word" onclick="handleBugHunter('${id}', ${i}, ${bugIdx}, '${escapeHTML(fix)}')" id="bh-${id}-${i}">${word}</span>
+                        `).join('')}
+                    </div>
+                </div>`,
+
+            Builder: (id, words, target) => {
+                state.builderTarget = target;
+                return `
+                <div class="w-full max-w-3xl animate-slide-up">
+                    <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-10 text-center">Construct the sentence</h2>
+                    <div class="drop-zone mb-8" id="builder-drop-${id}"></div>
+                    <div class="flex flex-wrap gap-4 justify-center" id="builder-bank-${id}">
+                        ${words.map(w => `<div class="word-chip" onclick="handleBuilderClick(this, '${id}')" data-word="${escapeHTML(w)}">${w}</div>`).join('')}
+                    </div>
+                    <div class="mt-12 text-center">
+                        <button class="btn-primary px-10 py-4 hidden" id="builder-verify-${id}" onclick="verifyBuilder('${id}')">CHECK ANSWER</button>
+                    </div>
+                </div>`;
+            },
+
+            Slot: (id, prefix, options, suffix, correct) => `
+                <div class="w-full max-w-3xl text-center animate-slide-up">
+                    <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-10">Select the correct option</h2>
+                    <div class="glass-panel p-10 md:p-14 text-4xl font-bold flex items-center justify-center gap-4 flex-wrap">
+                        <span>${prefix}</span>
+                        <button class="btn-surface px-6 py-2 text-spotify min-w-[150px] shadow-lg border border-white/10" id="slot-btn-${id}" onclick="cycleSlot('${id}')" data-opts="${escapeHTML(options.join(','))}" data-index="0">
+                            <span>${options[0]}</span>
+                        </button>
+                        <span>${suffix}</span>
+                    </div>
+                    <button class="btn-primary px-10 py-4 mt-12 shadow-xl" onclick="verifySlot('${id}', '${escapeHTML(correct)}')">LOCK ANSWER</button>
+                </div>`,
+
+            Auth: (id, sentence, isValid) => `
+                <div class="w-full max-w-xl mx-auto text-center animate-slide-up">
+                    <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-10">Is this correct?</h2>
+                    <div class="glass-panel p-10 text-3xl font-bold text-white mb-10" id="auth-card-${id}">
+                        "${sentence}"
+                    </div>
+                    <div class="grid grid-cols-2 gap-6">
+                        <button class="glass-panel py-6 text-xl font-bold text-spotify hover:bg-spotify/10 transition-all" onclick="verifyAuth('${id}', true, ${isValid})">YES</button>
+                        <button class="glass-panel py-6 text-xl font-bold text-error hover:bg-error/10 transition-all" onclick="verifyAuth('${id}', false, ${isValid})">NO</button>
+                    </div>
+                </div>`,
+
+            PersonalQuestion: (id, question, starter) => `
+                <div class="w-full max-w-3xl text-center relative z-10 animate-slide-up">
+                    <div class="w-20 h-20 rounded-full bg-surface border border-spotify/30 flex items-center justify-center mb-8 mx-auto shadow-[0_0_30px_rgba(29,185,84,0.15)]">
+                        <i class="fa-regular fa-face-smile text-4xl text-spotify"></i>
+                    </div>
+                    <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-4"><i class="fa-solid fa-microphone mr-2"></i> Personal Checkpoint</h2>
+                    <h1 class="text-3xl md:text-4xl font-header font-black text-white mb-8 tracking-tight leading-tight">"${question}"</h1>
+                    <div class="glass-panel p-8 text-left border-l-4 border-spotify bg-gradient-to-r from-[rgba(29,185,84,0.05)] to-transparent">
+                        <p class="text-xs uppercase text-subtext font-bold tracking-widest mb-3">Speak out loud:</p>
+                        <p class="text-xl text-white font-medium italic"><i class="fa-solid fa-quote-left mr-2 text-spotify/50"></i> ${starter}</p>
+                    </div>
+                    <button class="btn-primary px-10 py-4 mt-10 w-full md:w-auto shadow-[0_8px_30px_rgba(29,185,84,0.4)]" onclick="gainXP(100, 'Great speaking!'); nextSlide()">I ANSWERED OUT LOUD <i class="fa-solid fa-check ml-2"></i></button>
+                </div>
+            `,
+
+            Slider: (id, title, leftText, rightText) => `
+                <div class="w-full max-w-2xl text-center animate-slide-up">
+                    <div class="w-20 h-20 rounded-full bg-[rgba(29,185,84,0.1)] mx-auto flex items-center justify-center mb-6">
+                        <i class="fa-solid fa-scale-balanced text-3xl text-spotify"></i>
+                    </div>
+                    <h2 class="text-3xl font-header font-black text-white mb-4 tracking-tight">${title}</h2>
+                    <p class="text-subtext mb-12">Where do you stand?</p>
+                    <div class="relative w-full mb-8">
+                        <input type="range" min="0" max="100" value="50" onchange="state.xp += 50; updateHUD(); nextSlide();">
+                    </div>
+                    <div class="flex justify-between font-bold text-subtext text-sm uppercase tracking-widest">
+                        <span class="w-1/3 text-left">${leftText}</span>
+                        <span class="w-1/3 text-right">${rightText}</span>
+                    </div>
+                </div>`,
+
+            PreferenceChoice: (id, title, opt1, opt2) => `
+                <div class="w-full max-w-4xl text-center animate-slide-up">
+                    <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-4"><i class="fa-solid fa-heart mr-2"></i> Preference Check</h2>
+                    <h1 class="text-4xl font-header font-black text-white mb-12 tracking-tight">${title}</h1>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full mb-8">
+                        <button class="glass-panel p-10 flex flex-col items-center gap-4 hover:border-spotify hover:bg-[rgba(29,185,84,0.05)] transition-all group" onclick="handlePrefChoice('${id}', '${escapeHTML(opt1.starter)}')">
+                            <i class="fa-solid ${opt1.icon} text-6xl text-subtext group-hover:text-spotify transition-colors"></i>
+                            <span class="text-2xl font-bold text-white">${opt1.text}</span>
+                        </button>
+                        <button class="glass-panel p-10 flex flex-col items-center gap-4 hover:border-spotify hover:bg-[rgba(29,185,84,0.05)] transition-all group" onclick="handlePrefChoice('${id}', '${escapeHTML(opt2.starter)}')">
+                            <i class="fa-solid ${opt2.icon} text-6xl text-subtext group-hover:text-spotify transition-colors"></i>
+                            <span class="text-2xl font-bold text-white">${opt2.text}</span>
+                        </button>
+                    </div>
+                    <div id="pref-output-${id}" class="hidden glass-panel p-6 border-l-4 border-spotify bg-spotify/5 text-left mb-8">
+                        <p class="text-xs uppercase text-subtext font-bold tracking-widest mb-2"><i class="fa-solid fa-microphone mr-2 text-spotify"></i> Speak Up:</p>
+                        <p class="text-xl text-white font-medium italic" id="pref-starter-${id}"></p>
+                    </div>
+                    <button class="btn-primary px-10 py-4 hidden w-full md:w-auto mx-auto" id="pref-next-${id}" onclick="nextSlide()">CONTINUE</button>
+                </div>
+            `,
+
+            ChatSim: (id, chatDataStr) => `
+                <div class="w-full max-w-2xl mx-auto text-center animate-slide-up">
+                    <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-6"><i class="fa-solid fa-message mr-2"></i> Text Message Simulator</h2>
+                    <div class="glass-panel overflow-hidden border border-white/10 shadow-2xl flex flex-col h-[500px] relative">
+                        <div class="bg-[#181818] p-4 flex items-center gap-4 border-b border-white/5">
+                            <div class="w-12 h-12 bg-spotify rounded-full flex items-center justify-center text-[#121212] text-xl font-bold"><i class="fa-solid fa-user"></i></div>
+                            <div class="text-left">
+                                <h2 class="text-xl font-bold text-white leading-none" id="chat-name-${id}">Contact</h2>
+                                <p class="text-[10px] text-spotify font-bold uppercase tracking-widest mt-1">Online</p>
+                            </div>
+                        </div>
+                        <div class="flex-grow p-6 flex flex-col gap-4 overflow-y-auto bg-[#0a0a0a]" id="chat-box-${id}">
+                            <!-- Bubbles injected here -->
+                        </div>
+                        <div class="p-4 bg-[#181818] border-t border-white/5" id="chat-controls-${id}">
+                            <!-- Options injected here -->
+                        </div>
+                    </div>
+                    <button class="btn-primary px-10 py-4 mt-8 hidden w-full md:w-auto shadow-[0_8px_30px_rgba(29,185,84,0.4)]" id="chat-next-${id}" onclick="nextSlide()">MISSION ACCOMPLISHED <i class="fa-solid fa-arrow-right ml-2"></i></button>
+                </div>
+            `,
+
+            FinalUnlock: (id) => `
+                <div class="w-full max-w-4xl text-center relative z-10 animate-slide-up">
+                    <div class="w-20 h-20 rounded-full bg-spotify/10 mx-auto flex items-center justify-center mb-6 border-2 border-spotify shadow-[0_0_30px_rgba(29,185,84,0.3)]">
+                        <i class="fa-solid fa-unlock-keyhole text-4xl text-spotify"></i>
+                    </div>
+                    <h1 class="text-4xl font-header font-black text-white mb-4 tracking-tight">Final Assessment</h1>
+                    <p class="text-xl text-subtext mb-12">Unlock all 4 character files to complete the node.</p>
+                    
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-12" id="unlock-grid-${id}">
+                        <button class="glass-panel p-6 flex flex-col items-center justify-center gap-4 hover:border-spotify transition-all group unlock-card" id="unlock-tim" onclick="openUnlockModal('Tim', 'What food does Tim like?', '[&quot;Pasta&quot;, &quot;Fish&quot;, &quot;Rice&quot;]', 0, 'fa-fire-burner')">
+                            <i class="fa-solid fa-lock text-3xl text-subtext group-hover:text-spotify unlock-icon transition-colors"></i>
+                            <span class="font-bold text-lg">Tim</span>
+                        </button>
+                        <button class="glass-panel p-6 flex flex-col items-center justify-center gap-4 hover:border-spotify transition-all group unlock-card" id="unlock-sian" onclick="openUnlockModal('Sian', 'What does Sian like doing?', '[&quot;Dancing&quot;, &quot;Swimming&quot;, &quot;Cooking&quot;]', 0, 'fa-music')">
+                            <i class="fa-solid fa-lock text-3xl text-subtext group-hover:text-spotify unlock-icon transition-colors"></i>
+                            <span class="font-bold text-lg">Sian</span>
+                        </button>
+                        <button class="glass-panel p-6 flex flex-col items-center justify-center gap-4 hover:border-spotify transition-all group unlock-card" id="unlock-buli" onclick="openUnlockModal('Buli', 'What food doesn\\'t Buli like?', '[&quot;Steak&quot;, &quot;Pizza&quot;, &quot;Apples&quot;]', 0, 'fa-gamepad')">
+                            <i class="fa-solid fa-lock text-3xl text-subtext group-hover:text-spotify unlock-icon transition-colors"></i>
+                            <span class="font-bold text-lg">Buli</span>
+                        </button>
+                        <button class="glass-panel p-6 flex flex-col items-center justify-center gap-4 hover:border-spotify transition-all group unlock-card" id="unlock-georgie" onclick="openUnlockModal('Georgie', 'What does Georgie like doing?', '[&quot;Reading&quot;, &quot;Hiking&quot;, &quot;Swimming in the sea&quot;]', 2, 'fa-person-swimming')">
+                            <i class="fa-solid fa-lock text-3xl text-subtext group-hover:text-spotify unlock-icon transition-colors"></i>
+                            <span class="font-bold text-lg">Georgie</span>
+                        </button>
+                    </div>
+                    
+                    <button class="btn-primary px-12 py-5 text-xl w-full md:w-auto mx-auto hidden shadow-[0_10px_40px_rgba(29,185,84,0.4)]" id="finish-btn-${id}" onclick="nextSlide()">FINISH NODE <i class="fa-solid fa-flag-checkered ml-2"></i></button>
+
+                    <!-- Embedded Unlock Modal -->
+                    <div id="unlock-modal" class="absolute inset-0 z-50 hidden flex-col items-center justify-center bg-[#121212]/95 backdrop-blur-sm p-4 rounded-xl">
+                        <div class="glass-panel p-10 w-full max-w-lg text-center animate-slide-up border-t-4 border-spotify shadow-2xl">
+                            <i class="fa-solid fa-circle-question text-5xl text-spotify mb-6"></i>
+                            <h2 class="text-3xl font-header font-black mb-2" id="um-title">Title</h2>
+                            <p class="text-xl text-subtext mb-8" id="um-question">Question</p>
+                            <div class="flex flex-col gap-4" id="um-options"></div>
+                            <button class="mt-8 text-subtext hover:text-white uppercase tracking-widest text-sm font-bold" onclick="document.getElementById('unlock-modal').classList.add('hidden'); document.getElementById('unlock-modal').classList.remove('flex');">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            `,
+
+            SpeakingArena: (id, scenario, myRole, output) => `
+                <div class="w-full max-w-4xl grid md:grid-cols-2 gap-8 animate-slide-up">
+                    <div class="glass-panel p-8 flex flex-col justify-center border-l-4 border-spotify">
+                        <p class="text-xs font-bold text-spotify uppercase mb-4 tracking-widest">Scenario</p>
+                        <p class="text-xl text-white font-medium mb-6">${scenario}</p>
+                        <p class="text-xs font-bold text-subtext uppercase mb-1 tracking-widest">Your Role</p>
+                        <p class="text-lg text-white font-black uppercase tracking-tight">${myRole}</p>
+                    </div>
+                    <div class="glass-panel p-8 flex flex-col items-center justify-center text-center border border-spotify/30 bg-spotify/5">
+                        <button class="w-20 h-20 bg-spotify text-black rounded-full mb-6 hover:scale-110 transition-transform shadow-lg" onclick="state.xp += 100; updateHUD(); this.querySelector('i').classList.add('fa-beat-fade');"><i class="fa-solid fa-microphone text-3xl"></i></button>
+                        <p class="text-xs text-subtext uppercase mb-4 tracking-widest">Say out loud</p>
+                        <p class="text-2xl md:text-3xl text-white font-header font-bold leading-tight italic">"${output}"</p>
+                    </div>
+                </div>`
+        };
+
+        /* --- SLIDE FACTORIES (CONTENT) --- */
+        const S_Guide = (title, points) => `
+            <div class="w-full glass-panel-visible p-10 md:p-14 border-t-4 border-spotify mt-6">
+                <i class="fa-solid fa-chalkboard-user watermark-icon"></i>
+                <div class="inline-block bg-surface border border-spotify text-spotify text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow-lg mb-6 relative z-10">Instructor Guide</div>
+                <h1 class="text-3xl font-header font-black mb-6 text-white tracking-tight relative z-10">${title}</h1>
+                <p class="text-subtext mb-8 text-base md:text-lg leading-relaxed relative z-10">Welcome to Node 11. Students will learn to express their likes and dislikes about food and activities, using the gerund (-ing) for hobbies, and the 3rd person "S".</p>
+                <div class="bg-[#282828]/80 backdrop-blur-sm rounded-2xl p-6 mb-4 relative z-10">
+                    <h3 class="text-white font-bold mb-4 uppercase text-xs tracking-widest opacity-50">Targets</h3>
+                    <ul class="space-y-4 text-base text-white font-medium">
+                        ${points.map(p => `<li class="flex items-start"><i class="fa-solid fa-bullseye text-spotify mt-1 mr-3"></i> <span>${p}</span></li>`).join('')}
+                    </ul>
+                </div>
+            </div>`;
+
+        const S_Cover = (title, subtitle) => `
+            <div class="text-center space-y-8 animate-slide-up">
+                <div class="w-32 h-32 rounded-full bg-surface mx-auto flex items-center justify-center border border-spotify/20 shadow-2xl relative">
+                    <div class="absolute inset-0 rounded-full bg-spotify opacity-10 animate-pulse"></div>
+                    <i class="fa-solid fa-heart text-5xl text-spotify relative z-10"></i>
+                </div>
+                <h1 class="text-6xl font-header font-black leading-none">${title}</h1>
+                <p class="text-xl text-subtext max-w-md mx-auto leading-relaxed">${subtitle}</p>
+                <button class="btn-primary px-12 py-5 text-lg font-bold shadow-lg shadow-spotify/20" onclick="nextSlide()">START MISSION</button>
+            </div>`;
+
+        const S_SpeakingIntro = () => `
+            <div class="w-full max-w-3xl text-center relative z-10 animate-slide-up">
+                <div class="w-20 h-20 rounded-full bg-[rgba(29,185,84,0.1)] mx-auto flex items-center justify-center mb-6 border-2 border-spotify">
+                    <i class="fa-solid fa-utensils text-4xl text-spotify"></i>
+                </div>
+                <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-4">Icebreaker</h2>
+                <h1 class="text-4xl font-header font-black text-white mb-8 tracking-tight">What is your favorite food?</h1>
+                <div class="glass-panel p-8 text-left border-l-4 border-spotify bg-spotify/5">
+                    <p class="text-xs uppercase text-subtext font-bold tracking-widest mb-3">Speak out loud:</p>
+                    <p class="text-xl text-white font-medium italic"><i class="fa-solid fa-quote-left mr-2 text-spotify/50"></i> My favorite food is...</p>
+                </div>
+                <button class="btn-primary px-10 py-4 mt-10 w-full md:w-auto" onclick="gainXP(50, 'Ice broken!'); nextSlide()">I SAID IT <i class="fa-solid fa-arrow-right ml-2"></i></button>
+            </div>
+        `;
+
+        const S_MatchMaker = (id, items) => {
+            const left = [...items].sort(() => Math.random() - 0.5);
+            const right = [...items].sort(() => Math.random() - 0.5);
+            return `
+            <div class="w-full max-w-4xl flex flex-col items-center animate-slide-up">
+                <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-8">Match Maker</h2>
+                <p class="text-xl text-subtext mb-8">Connect the food items to their names.</p>
+                <div class="flex w-full gap-8">
+                    <div class="w-1/2 flex flex-col gap-3" id="match-left">
+                        ${left.map(item => `<button class="glass-panel p-6 text-3xl hover:border-spotify transition-all" onclick="selectMatch('left', '${item.id}', this)"><i class="fa-solid ${item.icon}"></i></button>`).join('')}
+                    </div>
+                    <div class="w-1/2 flex flex-col gap-3" id="match-right">
+                        ${right.map(item => `<button class="glass-panel p-6 font-bold text-xl hover:border-spotify transition-all" onclick="selectMatch('right', '${item.id}', this)">${item.text}</button>`).join('')}
+                    </div>
+                </div>
+                <button class="btn-primary px-10 py-4 mt-10 hidden w-full md:w-auto" id="match-next" onclick="nextSlide()">WELL DONE!</button>
+            </div>`;
+        };
+
+        const S_InteractiveList = (items) => `
+            <div class="w-full flex flex-col md:flex-row gap-6 animate-slide-up">
+                <div class="w-full md:w-1/3 flex flex-col gap-3">
+                    ${items.map((item, i) => `
+                        <button class="bg-[#181818] border border-transparent p-5 rounded-2xl text-left font-bold flex justify-between items-center hover:border-spotify transition-all list-btn ${i===0 ? 'border-spotify' : ''}" onclick="updateDetail(${i}, this)">
+                            <span class="text-white text-lg">${item.word}</span>
+                            <i class="fa-solid fa-chevron-right ${i===0 ? 'text-spotify' : 'text-subtext'} transition-colors chevron-icon"></i>
+                        </button>`).join('')}
+                </div>
+                <div class="w-full md:w-2/3 glass-panel p-10 border border-white/5 min-h-[400px] flex flex-col justify-center relative overflow-hidden" id="detail-panel">
+                    <!-- Detail injected via JS -->
+                </div>
+            </div>`;
+
+        const S_StoryReading = (title, text) => `
+            <div class="w-full max-w-4xl relative z-10 animate-slide-up text-center">
+                <div class="w-20 h-20 rounded-full bg-[rgba(29,185,84,0.1)] border border-spotify/30 flex items-center justify-center mb-6 mx-auto shadow-[0_0_30px_rgba(29,185,84,0.15)]">
+                    <i class="fa-solid fa-book-open-reader text-4xl text-spotify"></i>
+                </div>
+                <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-4">Pre-Teaching Context</h2>
+                <h1 class="text-4xl font-header font-black text-white mb-8 tracking-tight">${title}</h1>
+                <div class="glass-panel p-10 text-left border-l-4 border-spotify leading-loose text-2xl font-medium bg-[#181818]">
+                    ${text}
+                </div>
+                <button class="btn-primary px-10 py-4 mt-10 w-full md:w-auto" onclick="gainXP(100, 'Context absorbed!'); nextSlide()">I READ THE TEXT <i class="fa-solid fa-check ml-2"></i></button>
+            </div>
+        `;
+
+        const S_Video = (title, ytId) => `
+            <div class="w-full max-w-4xl space-y-6 animate-slide-up">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 bg-spotify text-black rounded-xl flex items-center justify-center text-xl shadow-lg"><i class="fa-solid fa-play"></i></div>
+                    <h2 class="text-3xl font-black">${title}</h2>
+                </div>
+                <div class="glass-panel p-0 pt-[56.25%] bg-black shadow-2xl relative">
+                    <iframe class="absolute top-0 left-0 w-full h-full" src="https://www.youtube.com/embed/${ytId}" frameborder="0" allowfullscreen></iframe>
+                </div>
+                <button class="btn-primary px-10 py-4 mt-8 w-full md:w-auto mx-auto block" onclick="nextSlide()">FINISHED WATCHING</button>
+            </div>`;
+
+        const S_GrammarSandbox = () => `
+            <div class="w-full max-w-4xl relative z-10 animate-slide-up text-center">
+                <h2 class="text-sm font-header text-spotify font-bold uppercase tracking-widest mb-4"><i class="fa-solid fa-flask mr-2"></i> Grammar Sandbox</h2>
+                <h1 class="text-4xl font-header font-black text-white mb-8 tracking-tight">The "S" Rule Machine</h1>
+                <p class="text-xl text-subtext mb-8">Select a person and a mode to see how the verb changes!</p>
+                
+                <div class="glass-panel p-8 md:p-12 mb-8 bg-[#181818]">
+                    <!-- Output Display -->
+                    <div class="bg-[#121212] rounded-2xl p-8 mb-10 border border-white/5 flex flex-col md:flex-row items-center justify-center gap-4 text-3xl md:text-5xl font-black">
+                        <span id="sandbox-pronoun" class="text-white">I</span>
+                        <span id="sandbox-verb" class="text-spotify bg-spotify/10 px-4 py-2 rounded-xl border border-spotify/30 font-black mx-2">like</span>
+                        <span class="text-subtext">pizza.</span>
+                    </div>
+                    
+                    <!-- Controls -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
+                        <div>
+                            <p class="text-xs uppercase tracking-widest font-bold text-subtext mb-4 text-center md:text-left">1. Choose Person</p>
+                            <div class="flex flex-wrap justify-center md:justify-start gap-2">
+                                ${['I', 'You', 'He', 'She', 'We', 'They'].map(p => `
+                                    <button class="sandbox-btn-p px-6 py-3 rounded-xl border border-white/10 text-lg font-bold hover:border-spotify transition-all ${p==='I'?'border-spotify text-spotify bg-spotify/10':'text-white'}" onclick="updateSandbox('${p}', this)">${p}</button>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <div>
+                            <p class="text-xs uppercase tracking-widest font-bold text-subtext mb-4 text-center md:text-left">2. Choose Mode</p>
+                            <div class="flex flex-col gap-3 justify-center md:justify-start">
+                                <button class="sandbox-btn-m px-6 py-3 rounded-xl border border-spotify text-spotify bg-spotify/10 text-lg font-bold transition-all" onclick="updateSandboxMode('positive', this)"><i class="fa-solid fa-plus mr-2"></i> Positive (Like)</button>
+                                <button class="sandbox-btn-m px-6 py-3 rounded-xl border border-white/10 text-white hover:border-white text-lg font-bold transition-all" onclick="updateSandboxMode('negative', this)"><i class="fa-solid fa-minus mr-2"></i> Negative (Don't Like)</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn-primary px-10 py-4 w-full md:w-auto" onclick="gainXP(100, 'Grammar Mastered!'); nextSlide()">I UNDERSTAND THE RULE <i class="fa-solid fa-arrow-right ml-2"></i></button>
+            </div>
+        `;
+
+        /* --- HANDLERS --- */
+        function handlePrefChoice(id, starter) {
+            document.getElementById(`pref-output-${id}`).classList.remove('hidden');
+            document.getElementById(`pref-starter-${id}`).innerHTML = `"${starter}"`;
+            document.getElementById(`pref-next-${id}`).classList.remove('hidden');
+            gainXP(50, 'Preference selected');
+        }
+
+        function selectMatch(side, id, btn) {
+            if (btn.classList.contains('matched')) return;
+            document.getElementById(`match-${side}`).querySelectorAll('button').forEach(b => b.classList.remove('border-spotify', 'text-spotify', 'bg-[rgba(29,185,84,0.1)]'));
+            btn.classList.add('border-spotify', 'text-spotify', 'bg-[rgba(29,185,84,0.1)]');
+            if(side === 'left') state.matchLeft = { id, btn }; else state.matchRight = { id, btn };
+            
+            if (state.matchLeft && state.matchRight) {
+                if (state.matchLeft.id === state.matchRight.id) {
+                    gainXP(40, 'Matched!');
+                    state.matchLeft.btn.classList.add('matched', 'opacity-20', 'cursor-not-allowed');
+                    state.matchRight.btn.classList.add('matched', 'opacity-20', 'cursor-not-allowed');
+                    state.matchCount++;
+                    if (state.matchCount === 4) document.getElementById('match-next').classList.remove('hidden');
+                } else { takeDamage("Incorrect match"); }
+                state.matchLeft = null; state.matchRight = null;
+            }
+        }
+
+        function updateDetail(idx, btn) {
+            const v = vocabDiscovery[idx];
+            document.querySelectorAll('.list-btn').forEach(b => {
+                b.classList.remove('border-spotify'); b.classList.add('border-transparent');
+                b.querySelector('.chevron-icon').classList.remove('text-spotify'); b.querySelector('.chevron-icon').classList.add('text-subtext');
+            });
+            btn.classList.remove('border-transparent'); btn.classList.add('border-spotify');
+            btn.querySelector('.chevron-icon').classList.remove('text-subtext'); btn.querySelector('.chevron-icon').classList.add('text-spotify');
+            
+            document.getElementById('detail-panel').innerHTML = `
+                <i class="fa-solid ${v.icon} absolute -right-4 -bottom-4 text-[180px] text-white/5 pointer-events-none"></i>
+                <h1 class="text-5xl font-black mb-2 text-white relative z-10">${v.word}</h1>
+                <p class="text-spotify font-bold text-xl mb-8 relative z-10">${v.phonetic}</p>
+                <div class="bg-[#121212] p-8 rounded-2xl border border-white/5 relative z-10 flex flex-col gap-4">
+                    <p class="text-xl text-white font-medium">${v.def}</p>
+                    <p class="text-xl text-white italic">"${v.ex}"</p>
+                </div>
+                <i class="fa-solid ${v.icon} absolute -right-10 -bottom-10 text-[250px] text-white/5 pointer-events-none z-0"></i>
+            `;
+        }
+
+        function verifyOptions(id, sel, corr, btnEl) {
+            const optsContainer = document.getElementById(`opts-${id}`);
+            optsContainer.querySelectorAll('.opt-circle').forEach(circle => {
+                circle.classList.remove('filled');
+                circle.innerHTML = '';
+            });
+            optsContainer.querySelectorAll('button').forEach(b => b.classList.remove('border-spotify'));
+
+            const circle = btnEl.querySelector('.opt-circle');
+
+            if (sel === corr) {
+                gainXP(100);
+                btnEl.classList.add('border-spotify');
+                circle.classList.add('filled');
+                circle.innerHTML = '<i class="fa-solid fa-check text-[#121212] text-sm"></i>';
+                setTimeout(nextSlide, 1500);
+            } else {
+                takeDamage();
+                btnEl.classList.add('animate-error');
+                setTimeout(() => btnEl.classList.remove('animate-error'), 400);
+            }
+        }
+
+        function handleBugHunter(id, idx, corr, fix) { if(idx === corr) { gainXP(80, "Mistake fixed!"); setTimeout(nextSlide, 1500); } else takeDamage(); }
+        function handleBuilderClick(el, id) {
+            const drop = document.getElementById(`builder-drop-${id}`);
+            const bank = document.getElementById(`builder-bank-${id}`);
+            if(el.parentElement.id === `builder-bank-${id}`) { drop.appendChild(el); el.classList.add('selected'); }
+            else { bank.appendChild(el); el.classList.remove('selected'); }
+            document.getElementById(`builder-verify-${id}`).classList.toggle('hidden', drop.children.length === 0);
+        }
+        function verifyBuilder(id) {
+            const sentence = Array.from(document.getElementById(`builder-drop-${id}`).children).map(c => c.dataset.word).join(' ');
+            if(sentence === state.builderTarget) { gainXP(100); setTimeout(nextSlide, 1500); } else takeDamage();
+        }
+        function cycleSlot(id) {
+            const btn = document.getElementById(`slot-btn-${id}`);
+            const opts = btn.dataset.opts.split(',');
+            let idx = (parseInt(btn.dataset.index) + 1) % opts.length;
+            btn.dataset.index = idx; btn.querySelector('span').innerText = opts[idx];
+        }
+        function verifySlot(id, corr) { if(document.getElementById(`slot-btn-${id}`).innerText.trim() === corr) { gainXP(100); setTimeout(nextSlide, 1000); } else takeDamage(); }
+        function verifyAuth(id, val, real) { if(val === real) { gainXP(100); setTimeout(nextSlide, 1000); } else takeDamage(); }
+
+        // --- Multi-Turn Chat Simulator Logic ---
+        function initChatSim(id, configStr) {
+            chatConfig = JSON.parse(configStr);
+            chatStep = 0;
+            const chatBox = document.getElementById(`chat-box-${id}`);
+            document.getElementById(`chat-name-${id}`).innerText = chatConfig.name;
+            
+            // Add first message
+            chatBox.innerHTML = `
+                <div class="bg-[#282828] text-white p-4 rounded-2xl rounded-tl-none self-start max-w-[80%] text-left shadow-md animate-slide-up">
+                    <p class="text-lg">${chatConfig.turns[0].msg}</p>
+                </div>
+            `;
+            renderChatOptions(id);
+        }
+
+        function renderChatOptions(id) {
+            const optsContainer = document.getElementById(`chat-controls-${id}`);
+            const currentTurn = chatConfig.turns[chatStep];
+            optsContainer.innerHTML = currentTurn.options.map((opt, i) => `
+                <button class="bg-[#181818] border border-white/10 p-4 rounded-2xl hover:border-spotify text-white text-left font-medium text-lg shadow-md transition-all flex items-center mb-2 w-full" onclick="verifyChatTurn('${id}', ${i}, ${currentTurn.ans})">
+                    <i class="fa-solid fa-reply mr-3 opacity-50 text-spotify"></i> ${escapeHTML(opt)}
+                </button>
+            `).join('');
+        }
+
+        function verifyChatTurn(id, sel, corr) {
+            const optsContainer = document.getElementById(`chat-controls-${id}`);
+            const chatBox = document.getElementById(`chat-box-${id}`);
+            const currentTurn = chatConfig.turns[chatStep];
+            
+            if(sel === corr) {
+                optsContainer.innerHTML = ''; // clear options
+                gainXP(100, "Good reply!");
+                
+                // User Bubble
+                const userBubble = document.createElement('div');
+                userBubble.className = "bg-spotify text-black p-4 rounded-2xl rounded-tr-none self-end max-w-[80%] text-right shadow-md animate-slide-up font-bold mt-2";
+                userBubble.innerHTML = `<p class="text-lg">${currentTurn.options[sel]}</p>`;
+                chatBox.appendChild(userBubble);
+                chatBox.scrollTop = chatBox.scrollHeight;
+
+                chatStep++;
+
+                if (chatStep < chatConfig.turns.length) {
+                    // Show typing
+                    setTimeout(() => {
+                        const typing = document.createElement('div');
+                        typing.className = "bg-[#282828] text-subtext p-4 rounded-2xl rounded-tl-none self-start flex gap-2 items-center w-16 animate-slide-up mt-2";
+                        typing.innerHTML = `<div class="w-2 h-2 bg-subtext rounded-full animate-bounce"></div><div class="w-2 h-2 bg-subtext rounded-full animate-bounce" style="animation-delay: 0.1s"></div><div class="w-2 h-2 bg-subtext rounded-full animate-bounce" style="animation-delay: 0.2s"></div>`;
+                        typing.id = `typing-${id}`;
+                        chatBox.appendChild(typing);
+                        chatBox.scrollTop = chatBox.scrollHeight;
+                        
+                        setTimeout(() => {
+                            document.getElementById(`typing-${id}`).remove();
+                            // Next NPC Bubble
+                            const nextMsg = document.createElement('div');
+                            nextMsg.className = "bg-[#282828] text-white p-4 rounded-2xl rounded-tl-none self-start max-w-[80%] text-left shadow-md animate-slide-up mt-2";
+                            nextMsg.innerHTML = `<p class="text-lg">${chatConfig.turns[chatStep].msg}</p>`;
+                            chatBox.appendChild(nextMsg);
+                            chatBox.scrollTop = chatBox.scrollHeight;
+                            
+                            renderChatOptions(id);
+                        }, 1500);
+                    }, 500);
+                } else {
+                    // End of Chat
+                    setTimeout(() => {
+                        const finalBubble = document.createElement('div');
+                        finalBubble.className = "bg-[#282828] text-white p-4 rounded-2xl rounded-tl-none self-start max-w-[80%] text-left shadow-md animate-slide-up mt-2 text-spotify";
+                        finalBubble.innerHTML = `<p class="text-lg font-bold">Great! Let's go! 🎉</p>`;
+                        chatBox.appendChild(finalBubble);
+                        chatBox.scrollTop = chatBox.scrollHeight;
+                        document.getElementById(`chat-next-${id}`).classList.remove('hidden');
+                    }, 1000);
+                }
+
+            } else {
+                takeDamage("Awkward reply...");
+            }
+        }
+
+        function openUnlockModal(name, question, optionsStr, correctIdx, icon) {
+            const card = document.getElementById(`unlock-${name.toLowerCase()}`);
+            if (card.classList.contains('unlocked')) return;
+
+            const options = JSON.parse(optionsStr);
+            currentUnlockTarget = name;
+            currentUnlockCorrect = correctIdx;
+
+            document.getElementById('um-title').innerText = `File: ${name}`;
+            document.getElementById('um-question').innerText = question;
+            
+            const optsContainer = document.getElementById('um-options');
+            optsContainer.innerHTML = options.map((opt, i) => `
+                <button class="bg-[#181818] border border-white/10 p-5 rounded-xl font-bold text-white text-lg hover:border-spotify hover:bg-spotify/10 transition-all" onclick="verifyUnlock(${i}, '${icon}')">
+                    ${opt}
+                </button>
+            `).join('');
+            
+            const modal = document.getElementById('unlock-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function verifyUnlock(idx, iconClass) {
+            if (idx === currentUnlockCorrect) {
+                gainXP(150, 'File Unlocked!');
+                const card = document.getElementById(`unlock-${currentUnlockTarget.toLowerCase()}`);
+                card.classList.add('unlocked', 'border-spotify', 'bg-spotify/10');
+                card.querySelector('.unlock-icon').className = `fa-solid ${iconClass} text-5xl text-spotify mb-2 transition-colors`;
+                
+                unlockedCount++;
+                if (unlockedCount === 4) {
+                    document.getElementById('finish-btn-fu1').classList.remove('hidden');
+                    document.getElementById('finish-btn-fu1').classList.add('animate-slide-up');
+                }
+                const modal = document.getElementById('unlock-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            } else {
+                takeDamage('Incorrect Data');
+                const modal = document.getElementById('unlock-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        /* --- DATA --- */
+        const matchItems = [
+            { id: '1', icon: 'fa-pizza-slice', text: 'Pizza' },
+            { id: '2', icon: 'fa-fish', text: 'Fish' },
+            { id: '3', icon: 'fa-bowl-rice', text: 'Rice' },
+            { id: '4', icon: 'fa-apple-whole', text: 'Apples' }
+        ];
+
+        const vocabDiscovery = [
+            { word: 'Dancing', phonetic: '/ˈdænsɪŋ/', def: 'Moving your body to music.', ex: 'I like dancing.', icon: 'fa-music' },
+            { word: 'Hiking', phonetic: '/ˈhaɪkɪŋ/', def: 'Walking in nature or mountains.', ex: 'He likes hiking.', icon: 'fa-mountain' },
+            { word: 'Swimming', phonetic: '/ˈswɪmɪŋ/', def: 'Moving through water.', ex: 'She likes swimming.', icon: 'fa-person-swimming' },
+            { word: 'Singing', phonetic: '/ˈsɪŋɪŋ/', def: 'Making musical sounds with your voice.', ex: 'I like singing.', icon: 'fa-microphone-lines' }
+        ];
+
+        // Chat Sim Configuration (3 Turns)
+        const chatData = {
+            name: "Alex",
+            turns: [
+                { msg: "Hey! What do you like doing on weekends?", options: ["I like play video games.", "I like playing video games.", "I am play video games."], ans: 1 },
+                { msg: "Cool! And what food do you like?", options: ["I like pizza!", "I liking pizza!", "I like to pizza."], ans: 0 },
+                { msg: "Let's get pizza then! Do you like nuts on it?", options: ["Yes, I don't like nuts.", "No, I don't like nuts.", "No, I doesn't like nuts."], ans: 1 }
+            ]
+        };
+
+        /* --- SLIDE DEFINITIONS (35 Slides) --- */
+        const slides = [
+            // 01
+            { type: 'guide', render: () => S_Guide('A1 NODE 11: PREFERENCES CORE', ['Target: Expressing Likes & Dislikes', 'Target: "What do you like doing?" (Hobbies)', 'Target: Verb + ing (I like dancing)', 'Target: 3rd Person Singular (He likes / He doesn\'t like)']) },
+            // 02
+            { type: 'cover', render: () => S_Cover('Preferences Core', 'Learn to talk about your favorite food and hobbies.') },
+            // 03 - SPEAKING INTRO
+            { type: 'speaking-intro', render: () => S_SpeakingIntro() },
+            // 04
+            { type: 'warmup', render: () => S_MatchMaker('mm1', matchItems), onRender: () => { state.matchCount = 0; state.matchLeft = null; state.matchRight = null; } },
+            // 05
+            { type: 'warmup', render: () => S_InteractiveList(vocabDiscovery), onRender: () => updateDetail(0, document.querySelector('.list-btn')) },
+            
+            // 06 - STORY READING (Pre-teaching context)
+            { type: 'story', render: () => S_StoryReading('Context Check', `Before we watch the video, read about Tim and Sian: Tim likes ${vocabHTML('pasta', 'ˈpɑstə', 'Noun', 'Italian food', 'I like pasta.', 'Do you like pasta?')} and grapes, but Sian likes fish. Sian doesn't like ${vocabHTML('rice', 'raɪs', 'Noun', 'Small white grains', 'I eat rice.', 'Do you eat rice?')}. In her free time, Sian likes ${vocabHTML('dancing', 'ˈdænsɪŋ', 'Verb', 'Moving to music', 'She likes dancing.', 'Do you like dancing?')}. Tim doesn't like dancing. He likes ${vocabHTML('hiking', 'ˈhaɪkɪŋ', 'Verb', 'Walking in nature', 'He likes hiking.', 'Do you like hiking?')} in the mountains!`) },
+
+            // 07
+            { type: 'video', render: () => S_Video('What do you like?', 'wUF33157hYI') },
+            
+            // 08 GRAMMAR SANDBOX
+            { type: 'sandbox', render: () => S_GrammarSandbox(), onRender: () => { sbPerson = 'I'; sbMode = 'positive'; renderSandboxResult(); } },
+            
+            // --- THE GAUNTLET (18 Slides: 6 cycles of Drill, Drill, Personal Convo) ---
+            
+            // Cycle 1
+            // 09
+            { type: 'mechanic', render: () => Mechanics.VideoQuestion('g1', 'What food does Tim like?', ["Pizza", "Pasta", "Fish"], 'Pasta', 'Tim: "I like pasta."') },
+            // 10
+            { type: 'mechanic', render: () => Mechanics.BugHunter('g2', "I likes chocolate.", 1, "like") },
+            // 11 - PERSONAL CHECKPOINT 1
+            { type: 'mechanic', render: () => Mechanics.PersonalQuestion('pc1', 'Think about a food you hate. What food don\'t you like?', 'I don\'t like...') },
+            
+            // Cycle 2
+            // 12
+            { type: 'mechanic', render: () => Mechanics.Slot('g3', "She", ["like", "likes", "liking"], "apples.", "likes") },
+            // 13
+            { type: 'mechanic', render: () => Mechanics.Builder('g4', ["food", "do", "What", "you", "like", "?"], "What food do you like ?") },
+            // 14 - PERSONAL CHECKPOINT 2
+            { type: 'mechanic', render: () => Mechanics.PersonalQuestion('pc2', 'What about you? What do you like doing on weekends?', "I like [verb-ing]...") },
+            
+            // Cycle 3
+            // 15
+            { type: 'mechanic', render: () => Mechanics.Auth('g5', "Georgie likes swimming.", true) },
+            // 16
+            { type: 'mechanic', render: () => Mechanics.VideoQuestion('g6', 'What does Sian like doing?', ["Dancing", "Hiking", "Singing"], 'Dancing', 'Sian: "I like dancing."') },
+            // 17 - PERSONAL CHECKPOINT 3
+            { type: 'mechanic', render: () => Mechanics.PersonalQuestion('pc3', 'Think about your best friend. What does he or she like doing?', 'He/She likes [verb-ing]...') },
+            
+            // Cycle 4
+            // 18
+            { type: 'mechanic', render: () => Mechanics.BugHunter('g7', "He like playing video games.", 1, "likes") },
+            // 19
+            { type: 'mechanic', render: () => Mechanics.Builder('g8', ["don't", "I", "like", "rice."], "I don't like rice.") },
+            // 20 - PERSONAL CHECKPOINT 4
+            { type: 'mechanic', render: () => Mechanics.PersonalQuestion('pc4', 'Imagine a terrible pizza. What is on it?', 'I don\'t like pizza with...') },
+            
+            // Cycle 5
+            // 21
+            { type: 'mechanic', render: () => Mechanics.Slot('g9', "Tim likes", ["hiking", "hike", "hikes"], "in the mountains.", "hiking") },
+            // 22
+            { type: 'mechanic', render: () => Mechanics.Auth('g10', "Buli likes steak.", false) },
+            // 23 - PERSONAL CHECKPOINT 5
+            { type: 'mechanic', render: () => Mechanics.PersonalQuestion('pc5', 'Ask me (the teacher) a question about my food preferences.', 'What food do you like?') },
+
+            // Cycle 6
+            // 24
+            { type: 'mechanic', render: () => Mechanics.VideoQuestion('g11', 'What food does Buli like?', ["Fish", "Apples", "Pizza"], 'Pizza', 'Buli: "I like pizza."') },
+            // 25
+            { type: 'mechanic', render: () => Mechanics.Builder('g12', ["like", "doing", "What", "do", "you", "?"], "What do you like doing ?") },
+            // 26 - PERSONAL CHECKPOINT 6
+            { type: 'mechanic', render: () => Mechanics.PersonalQuestion('pc6', 'Do you prefer singing or dancing?', 'I like...') },
+
+            // --- GRAND FINALE (CHAT SIM, SLIDER, PREF, UNLOCK) ---
+            // 27
+            { type: 'chat_sim', render: () => Mechanics.ChatSim('cs1', JSON.stringify(chatData)), onRender: () => initChatSim('cs1', JSON.stringify(chatData)) },
+            // 28
+            { type: 'slider', render: () => Mechanics.Slider('s1', 'Food Preference:', 'Sweet (Chocolate, Fruit)', 'Savory (Pizza, Steak)') },
+            // 29
+            { type: 'pref_choice', render: () => Mechanics.PreferenceChoice('pc_final', 'Activities:', {icon: 'fa-gamepad', text: 'Indoor', starter: 'I like playing video games inside.'}, {icon: 'fa-mountain', text: 'Outdoor', starter: 'I like hiking outside.'}) },
+            // 30
+            { type: 'speaking', render: () => Mechanics.SpeakingArena('sp1', 'You are at a restaurant. Your friend asks: "What food do you like?".', 'Yourself', "I like pizza and pasta.") },
+            // 31
+            { type: 'speaking', render: () => Mechanics.SpeakingArena('sp2', 'You want to know what your new friend does in their free time.', 'Yourself', "What do you like doing?") },
+            // 32
+            { type: 'speaking', render: () => Mechanics.SpeakingArena('sp3', 'Tell me about Buli.', 'Observer', "He likes playing video games.") },
+            // 33
+            { type: 'speaking', render: () => Mechanics.SpeakingArena('sp4', 'Tell me about Sian.', 'Observer', "She likes dancing. She doesn't like rice.") },
+            // 34 - FINAL UNLOCK
+            { type: 'final_unlock', render: () => Mechanics.FinalUnlock('fu1'), onRender: () => { unlockedCount = 0; } },
+
+            // --- CLEAR ---
+            // 35
+            { type: 'clear', render: () => `
+                <div class="text-center animate-slide-up">
+                    <div class="w-32 h-32 bg-spotify/10 rounded-full flex items-center justify-center mx-auto mb-8 relative">
+                        <div class="absolute inset-0 rounded-full border-2 border-spotify animate-ping"></div>
+                        <i class="fa-solid fa-check text-6xl text-spotify"></i>
+                    </div>
+                    <h1 class="text-5xl font-black mb-4">MISSION CLEAR</h1>
+                    <div class="glass-panel p-8 text-left max-w-sm mx-auto shadow-2xl border-t-4 border-spotify">
+                        <div class="flex justify-between border-b border-white/5 pb-4 mb-4"><span>XP</span><span class="text-spotify font-black">${state.xp}</span></div>
+                        <div class="flex justify-between"><span>Focus</span><span class="text-white font-black">${state.hp}%</span></div>
+                    </div>
+                    <button class="btn-primary px-10 py-4 mt-10 w-full md:w-auto" onclick="location.reload()">RESTART</button>
+                </div>` }
+        ];
+
+        window.onload = () => { renderSlide(); updateHUD(); };
+    </script>
+</body>
+</html>
